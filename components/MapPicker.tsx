@@ -35,6 +35,9 @@ export function MapPicker({ value, onChange, other, readOnly = false, height = 2
   const otherMarker = useRef<google.maps.Marker | null>(null);
   const change = useRef(onChange);
   change.current = onChange;
+  // Read-only can change while the map lives (Settings: view, then edit): read it at each tap.
+  const locked = useRef(readOnly);
+  locked.current = readOnly;
   const [state, setState] = useState<"loading" | "ready" | "off" | "failed">(mapsConfigured ? "loading" : "off");
 
   useEffect(() => {
@@ -52,8 +55,8 @@ export function MapPicker({ value, onChange, other, readOnly = false, height = 2
           fullscreenControl: false,
           gestureHandling: "cooperative", // the page still scrolls; two fingers (or Ctrl) move the map
         });
-        if (!readOnly) map.current.addListener("click", (e: google.maps.MapMouseEvent) => {
-          if (e.latLng) change.current?.({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+        map.current.addListener("click", (e: google.maps.MapMouseEvent) => {
+          if (!locked.current && e.latLng) change.current?.({ lat: e.latLng.lat(), lng: e.latLng.lng() });
         });
         setState("ready");
       },
@@ -61,6 +64,7 @@ export function MapPicker({ value, onChange, other, readOnly = false, height = 2
     );
     return () => {
       gone = true;
+      if (map.current) google.maps.event.clearInstanceListeners(map.current);
       marker.current?.setMap(null);
       otherMarker.current?.setMap(null);
       map.current = marker.current = otherMarker.current = null;
@@ -83,6 +87,7 @@ export function MapPicker({ value, onChange, other, readOnly = false, height = 2
         m.setCenter(value);
         m.setZoom(Math.max(m.getZoom() ?? 0, PIN_ZOOM));
       } else {
+        marker.current.setDraggable(!readOnly);
         const p = marker.current.getPosition();
         if (!p || p.lat() !== value.lat || p.lng() !== value.lng) {
           marker.current.setPosition(value);
