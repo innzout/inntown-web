@@ -21,17 +21,19 @@ const hind = localFont({
   variable: "--f-hind",
   display: "swap",
 });
+// The INN TOWN wordmark only (approved logo, Logo Preview v2).
+const poppins = localFont({ src: [{ path: "./fonts/Poppins-700.ttf", weight: "700" }], variable: "--f-brand", display: "swap" });
 
 export const metadata: Metadata = {
   title: "InnTown Hotel",
   description: "Accept orders, manage your menu and see your earnings on InnTown.",
 };
 
-export const viewport: Viewport = { themeColor: "#1D6B45", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1F6B47", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${baloo.variable} ${hind.variable}`}>
+    <html lang="en" className={`${baloo.variable} ${hind.variable} ${poppins.variable}`}>
       <body>
         <AppProvider>{children}</AppProvider>
       </body>

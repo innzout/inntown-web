@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { OrderDetail } from "@/components/OrderDetail";
-import { StatusTag, Tabs } from "@/components/ui";
+import { SkelRows, StatusTag, Tabs } from "@/components/ui";
 import { get, type Order } from "@/lib/api";
 import { fmtDate, fmtTime, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -79,7 +79,7 @@ export default function HistoryPage() {
             </thead>
             <tbody>
               {!rows ? (
-                <tr><td colSpan={7}><div className="empty">Loading…</div></td></tr>
+                <SkelRows cols={7} />
               ) : shown.length ? shown.map((o) => (
                 <tr key={o.id} className="clk" onClick={() => setSel(o)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSel(o)}>
                   <td><b>#{o.no}</b></td>

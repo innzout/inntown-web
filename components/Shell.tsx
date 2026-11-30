@@ -5,9 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { post, type Hotel } from "@/lib/api";
 import { fmtTime } from "@/lib/format";
+import { locationMessage } from "@/lib/location";
 import { useApp } from "@/lib/store";
 import { Icon } from "./Icon";
-import { Logo, Modal, Switch } from "./ui";
+
+/** The API's reason when the hotel is open but no delivery partner is near (hotels/hotels.go accepting). */
+const NO_PARTNER = "No delivery partner nearby right now";
+import { Logo, Modal, Switch, Wordmark } from "./ui";
 
 export type NavItem = [href: string, label: string, icon: string];
 
@@ -41,6 +45,9 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
   const [confirm, setConfirm] = useState<"close" | "logout" | null>(null);
   const waiting = orders.filter((o) => o.status === "placed").length;
   const isHotel = user?.role === "hotel" && !!hotel;
+  const locMsg = isHotel ? locationMessage(hotel) : null;
+  // Approved and with a checked pin: the hotel may open and sell.
+  const sellable = isHotel && hotel.status === "active" && hotel.location_status === "approved";
 
   useEffect(() => setNav(false), [path]);
   useEffect(() => {
@@ -50,10 +57,14 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
     return () => document.removeEventListener("mousedown", h);
   }, [pop]);
 
+  // The switch moves at once; the server's answer follows. If it refuses (run shows why), it moves back.
   const setOpen = async (on: boolean) => {
-    const h = await run(post<Hotel>("/v1/hotel/me/open", { open: on }), on ? "Store is open. You can get orders now" : "Store is closed");
-    if (h) setHotel(h);
+    if (!hotel) return;
+    const before = hotel;
     setConfirm(null);
+    setHotel({ ...hotel, is_open: on });
+    const h = await run(post<Hotel>("/v1/hotel/me/open", { open: on }), on ? "Store is open. You can get orders now" : "Store is closed");
+    setHotel(h ?? before);
   };
   const toggleSound = () => {
     setSound(!sound);
@@ -64,7 +75,7 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
   return (
     <div className="app">
       <aside className={`side ${open ? "open" : ""}`}>
-        <div className="logo"><Logo size={30} /><b>Inn<span>Town</span></b></div>
+        <div className="logo"><Logo height={40} /><Wordmark size={20} onDark /></div>
         <nav aria-label="Main">
           {nav.map(([href, label, icon]) => {
             const on = path === href || (href !== "/ops" && path.startsWith(href + "/"));
@@ -76,7 +87,7 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
             );
           })}
         </nav>
-        <div className="foot">{foot ?? "Hotel web app"}<br />Thuraiyur</div>
+        <div className="foot">{foot ?? "Hotel web app"}{isHotel && hotel.area ? <><br />{hotel.area}</> : null}</div>
       </aside>
       {open && <div className="scrim" onClick={() => setNav(false)} />}
 
@@ -92,7 +103,8 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
           {isHotel && (
             <div className="row" style={{ gap: 8, fontWeight: 700 }}>
               <span className="hide-s" style={{ color: hotel.is_open ? "var(--leaf)" : "var(--danger)" }}>{hotel.is_open ? "Open" : "Closed"}</span>
-              <Switch on={hotel.is_open} onChange={() => (hotel.is_open ? setConfirm("close") : setOpen(true))} label="Store open" />
+              <Switch on={hotel.is_open} label="Store open"
+                onChange={() => (hotel.is_open ? setConfirm("close") : sellable ? setOpen(true) : toast(locMsg?.text ?? "Your hotel is not active yet. InnZout will contact you."))} />
             </div>
           )}
           <button className="ib" onClick={toggleSound} aria-label={`Order sound ${sound ? "on" : "off"}`} title="Order sound"><Icon name={sound ? "vol" : "mute"} /></button>
@@ -128,11 +140,21 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
         </header>
 
         <main className="content">
-          {isHotel && hotel.status !== "active" && (
+          {/* What stands between the hotel and orders, most important first. */}
+          {isHotel && locMsg && (
+            <div className={`banner ${locMsg.tone}`}>
+              <Icon name="alert" /><span>{locMsg.text}</span>
+              {hotel.location_status === "rejected" && path !== "/settings" && <Link className="btn s" href="/settings">Fix the pin</Link>}
+            </div>
+          )}
+          {isHotel && !locMsg && hotel.status !== "active" && (
             <div className="banner warn"><Icon name="alert" /><b>{hotel.status === "pending" ? "Waiting for InnTown approval." : `Your hotel is ${hotel.status}.`}</b> Customers cannot see you yet. Call support if this takes more than a day.</div>
           )}
-          {isHotel && hotel.status === "active" && !hotel.is_open && path === "/orders" && (
+          {isHotel && sellable && !hotel.is_open && path === "/orders" && (
             <div className="banner closed"><Icon name="alert" /><b>Your store is closed.</b> Customers cannot order from you now.<button className="btn s" onClick={() => setOpen(true)}>Open store</button></div>
+          )}
+          {isHotel && sellable && hotel.is_open && hotel.why === NO_PARTNER && path === "/orders" && (
+            <div className="banner warn"><Icon name="bike" /><span><b>No delivery partner near your hotel right now.</b> Customers can order again as soon as a partner is on duty within 6 km of your hotel&apos;s map pin.</span></div>
           )}
           {children}
         </main>

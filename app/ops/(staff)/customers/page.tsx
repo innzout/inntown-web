@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { get, post } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
-import { ConfirmModal } from "@/components/ui";
+import { ConfirmModal, SkelRows } from "@/components/ui";
 
 interface Row { id: string; name: string; phone: string; is_blocked: boolean; orders: number; spent: number; created_at: string }
 
@@ -40,7 +40,7 @@ export default function OpsCustomers() {
           <table>
             <thead><tr><th>Customer</th><th>Joined</th><th className="num">Orders</th><th className="num">Spent</th><th>Status</th><th /></tr></thead>
             <tbody>
-              {!rows ? <tr><td colSpan={6}><div className="empty">Loading…</div></td></tr> : rows.length ? rows.map((c) => (
+              {!rows ? <SkelRows cols={6} /> : rows.length ? rows.map((c) => (
                 <tr key={c.id}>
                   <td><b style={{ fontWeight: 600 }}>{c.name || "—"}</b><div className="xs muted">{c.phone}</div></td>
                   <td className="sm">{fmtDate(c.created_at)}</td>

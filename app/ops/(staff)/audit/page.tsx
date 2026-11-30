@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { useApp } from "@/lib/store";
+import { SkelRows } from "@/components/ui";
 
 interface Row { id: number; actor: string; action: string; entity: string; entity_id: string; data: unknown; at: string }
 
@@ -20,7 +21,7 @@ export default function OpsAudit() {
           <table>
             <thead><tr><th>When</th><th>Who</th><th>Action</th><th>On</th><th>Details</th></tr></thead>
             <tbody>
-              {!rows ? <tr><td colSpan={5}><div className="empty">Loading…</div></td></tr> : rows.length ? rows.map((a) => (
+              {!rows ? <SkelRows cols={5} /> : rows.length ? rows.map((a) => (
                 <tr key={a.id}>
                   <td className="sm">{fmtDate(a.at)}, {fmtTime(a.at)}</td>
                   <td className="sm">{a.actor}</td>

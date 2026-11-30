@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { MapPicker, type Pin } from "@/components/MapPicker";
 import { Logo } from "@/components/ui";
+import { findMe } from "@/lib/location";
+import { findAddress } from "@/lib/googleMaps";
 import { post, type Hotel } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { check, LIMITS, onlyDigits } from "@/lib/validate";
@@ -11,8 +14,10 @@ import { check, LIMITS, onlyDigits } from "@/lib/validate";
 export default function RegisterPage() {
   const { ready, user, hotel, setHotel, run, toast, signOut } = useApp();
   const router = useRouter();
-  const [f, setF] = useState({ name: "", phone: "", address: "", area: "", fssai: "", food_type: "both", lat: 11.1394, lng: 78.5986 });
-  const [located, setLocated] = useState(false);
+  const [f, setF] = useState({ name: "", phone: "", address: "", area: "", fssai: "", food_type: "both" });
+  // No default pin: the hotel must put it on the map (InnZout then checks it before the hotel is listed).
+  const [pin, setPin] = useState<Pin | null>(null);
+  const [locating, setLocating] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -21,6 +26,7 @@ export default function RegisterPage() {
     phone: check.phone(f.phone),
     fssai: check.fssai(f.fssai),
     address: check.required(f.address, "the address"),
+    pin: pin ? "" : "Put the pin on your hotel: find your address on the map, or tap the map.",
   };
   const show = (k: keyof typeof errs) => (tried && errs[k] ? <div className="err">{errs[k]}</div> : null);
   const set = (k: keyof typeof f, v: string | number) => setF((x) => ({ ...x, [k]: v }));
@@ -32,13 +38,30 @@ export default function RegisterPage() {
     else setF((x) => ({ ...x, phone: x.phone || user.phone }));
   }, [ready, user, hotel, router]);
 
-  const locate = () => {
-    if (!navigator.geolocation) return toast("This browser cannot share location. The pin stays at the bus stand.");
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setF((x) => ({ ...x, lat: p.coords.latitude, lng: p.coords.longitude })); setLocated(true); toast("Location set to where you are now"); },
-      () => toast("Location permission was refused. You can set it later in Store settings."),
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
+  // The usual way: the address the hotel typed, put on the map; the browser's location is optional.
+  const [finding, setFinding] = useState(false);
+  const findOnMap = async () => {
+    setFinding(true);
+    try {
+      setPin(await findAddress([f.address, f.area].map((x) => x.trim()).filter(Boolean).join(", ")));
+      toast("Pin placed at your address. Drag it onto the hotel's entrance.");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setFinding(false);
+    }
+  };
+
+  const locate = async () => {
+    setLocating(true);
+    try {
+      setPin(await findMe());
+      toast("Pin set to where you are now. Drag it onto the hotel if needed.");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setLocating(false);
+    }
   };
 
   const submit = async () => {
@@ -47,11 +70,13 @@ export default function RegisterPage() {
     if (Object.values(errs).some(Boolean)) return setErr("Please fix the fields marked in red.");
     setErr("");
     setBusy(true);
-    const h = await run(post<Hotel>("/v1/hotel/me", { ...f, name: f.name.trim(), address: f.address.trim(), area: f.area.trim() }));
+    const h = await run(post<Hotel>("/v1/hotel/me", { ...f, ...pin, name: f.name.trim(), address: f.address.trim(), area: f.area.trim() }));
     setBusy(false);
     if (h) {
       setHotel(h);
-      toast(h.status === "active" ? "Welcome to InnTown! Switch to Open to take orders." : "Registered. InnTown will review and switch you on.");
+      toast(h.location_status === "approved" && h.status === "active"
+        ? "Welcome to InnTown! Switch to Open to take orders."
+        : "Registered. InnZout will check your location, usually within a day. Set up your menu meanwhile.");
       router.replace("/orders");
     }
   };
@@ -60,7 +85,7 @@ export default function RegisterPage() {
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "32px 16px 60px" }}>
       <div className="row" style={{ gap: 10, marginBottom: 16 }}>
-        <Logo size={34} pin="var(--leaf)" door="#fff" />
+        <Logo height={44} />
         <h1 style={{ fontSize: 28 }}>Register your hotel</h1>
       </div>
       <p className="muted">No monthly fee. A small commission on the food value of delivered orders, and none for your first 30 days.</p>
@@ -80,9 +105,17 @@ export default function RegisterPage() {
             </select>
           </div>
         </div>
-        <div className="row sb wrap">
-          <span className="sm muted">Map pin: {f.lat.toFixed(4)}, {f.lng.toFixed(4)} {located ? "(your location)" : "(Thuraiyur bus stand)"}</span>
-          <button className="btn o s" onClick={locate}>Use my location</button>
+        <div>
+          <div className="row sb wrap" style={{ marginBottom: 6 }}>
+            <span className="fl" style={{ margin: 0 }}>Hotel location on the map</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <button className="btn o s" onClick={findOnMap} disabled={finding || !f.address.trim()} title={f.address.trim() ? undefined : "Type the address first"}>{finding ? "Finding…" : "Find address on map"}</button>
+              <button className="btn g s" onClick={locate} disabled={locating}>{locating ? "Finding you…" : "Use my location"}</button>
+            </div>
+          </div>
+          <MapPicker value={pin} onChange={setPin} />
+          <div className="xs muted" style={{ marginTop: 6 }}>Find your address, then drag the pin onto your hotel&apos;s entrance (or tap the map). InnZout checks it before your hotel is listed.</div>
+          {show("pin")}
         </div>
         <div className="banner info sm">No monthly fee. After your first 30 days, InnTown takes a small commission on the food value of delivered orders only.</div>
         {err && <div className="err" role="alert">{err}</div>}

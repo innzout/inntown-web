@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Stat } from "@/components/ui";
+import { SkelPage, Stat } from "@/components/ui";
 import { get, type Earnings } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -20,10 +20,10 @@ export default function CommissionPage() {
     setFailed(false);
     run(get<Earnings>("/v1/hotel/earnings?days=30")).then((r) => (r ? setE(r) : setFailed(true)));
   };
-  useEffect(load, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [run]);
 
   if (failed) return <div className="empty">Could not load your commission details. <button className="btn o s" onClick={load}>Try again</button></div>;
-  if (!e) return <div className="empty">Loading…</div>;
+  if (!e) return <SkelPage />;
 
   const { terms } = e;
   const exampleCut = Math.round((EXAMPLE_FOOD * terms.percent) / 100);

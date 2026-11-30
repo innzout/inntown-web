@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { get, post } from "@/lib/api";
-import { fmtDate, fmtTime, inr } from "@/lib/format";
+import { fmtTime, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
-import { ConfirmModal } from "@/components/ui";
+import { ConfirmModal, SkelRows } from "@/components/ui";
 
 interface Row {
   id: string; name: string; phone: string; vehicle_no: string; status: string; docs_ok: boolean; is_online: boolean; last_seen: string | null;
@@ -38,7 +38,7 @@ export default function OpsPartners() {
           <table>
             <thead><tr><th>Partner</th><th>Vehicle</th><th>Now</th><th className="num">Trips 30d</th><th className="num">Balance</th><th>Documents</th><th>Status</th><th /></tr></thead>
             <tbody>
-              {!rows ? <tr><td colSpan={9}><div className="empty">Loading…</div></td></tr> : rows.length ? rows.map((p) => (
+              {!rows ? <SkelRows cols={9} /> : rows.length ? rows.map((p) => (
                 <tr key={p.id}>
                   <td><b style={{ fontWeight: 600 }}>{p.name || "—"}</b><div className="xs muted">{p.phone}</div></td>
                   <td className="sm">{p.vehicle_no}</td>

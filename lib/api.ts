@@ -17,6 +17,13 @@ export interface Hotel {
   is_open: boolean; status: "pending" | "active" | "paused" | "suspended"; featured: boolean; rating: number; reviews: number;
   hours: Hours[]; accepting: boolean; why?: string;
   commission_free_until?: string; // owner and ops only: no commission on orders placed before this
+  // InnZout checks the map pin before the hotel is listed. new_lat/new_lng: a moved pin waiting for the check.
+  location_status: "pending" | "approved" | "rejected"; location_note?: string; new_lat?: number; new_lng?: number;
+}
+/** A hotel waiting in Ops' location queue (new hotel, or an approved one that moved its pin). */
+export interface LocationCheck {
+  id: string; name: string; phone: string; address: string; area: string; fssai: string; lat: number; lng: number;
+  new_lat: number | null; new_lng: number | null; status: string; location_status: string; location_note: string; registered_at: string;
 }
 export interface Item { id: string; category_id: string; name: string; description: string; price: number; half_price: number; food_type: FoodType; photo_url: string; is_available: boolean; sort: number }
 export interface Category { id: string; name: string; sort: number; items: Item[] }
@@ -48,15 +55,58 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = "inntown.token";
+const REFRESH_KEY = "inntown.refresh";
+const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string | null) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
+
+/** The access token (15 minutes) and the refresh token that renews it (rotated on every renewal). */
 export const tokenStore = {
-  get(): string | null { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-  set(t: string | null) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ } },
+  get: () => read(TOKEN_KEY),
+  set: (t: string | null) => write(TOKEN_KEY, t),
+  refresh: () => read(REFRESH_KEY),
+  setSession: (access: string | null, refresh: string | null) => { write(TOKEN_KEY, access); write(REFRESH_KEY, refresh); },
 };
 
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 
-export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+let renewing: Promise<boolean> | null = null;
+
+/**
+ * Gets a new access token with the refresh token. One renewal at a time: parallel requests that all
+ * hit an expired token share it (the server rotates the refresh token, so two renewals would race).
+ * False when the session has ended (logged out elsewhere, blocked, or idle too long).
+ */
+export function renewSession(): Promise<boolean> {
+  renewing ??= (async () => {
+    const rt = tokenStore.refresh();
+    if (!rt) return false;
+    try {
+      const res = await fetch(API_URL + "/v1/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) tokenStore.setSession(null, null);
+        return false;
+      }
+      const d = await res.json();
+      tokenStore.setSession(d.token, d.refresh_token);
+      return true;
+    } catch {
+      return false; // offline: keep the tokens and try again later
+    } finally {
+      renewing = null;
+    }
+  })();
+  return renewing;
+}
+
+/** Ends the session on the server too (best effort: offline, it expires on its own). */
+export async function endSession() {
+  const rt = tokenStore.refresh();
+  tokenStore.setSession(null, null);
+  if (rt) await fetch(API_URL + "/v1/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) }).catch(() => {});
+}
+
+export async function api<T = unknown>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const token = tokenStore.get();
   let res: Response;
   try {
@@ -72,7 +122,13 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = data?.error ?? {};
-    if (res.status === 401) onUnauthorized?.();
+    if (res.status === 401 && !path.startsWith("/v1/auth/")) {
+      // Expired access token: renew once and repeat the request; only a dead session signs out.
+      if (!retried && (await renewSession())) return api<T>(method, path, body, true);
+      // renewSession clears the refresh token only when the server ended the session. A network blip
+      // during renewal keeps the hotel signed in; this request just fails with its own error.
+      if (!tokenStore.refresh()) onUnauthorized?.();
+    }
     throw new ApiError(res.status, e.code ?? "error", e.message ?? `Request failed (${res.status})`);
   }
   return data as T;
@@ -84,18 +140,51 @@ export const patch = <T,>(p: string, b: unknown) => api<T>("PATCH", p, b);
 export const put = <T,>(p: string, b: unknown) => api<T>("PUT", p, b);
 export const del = <T,>(p: string) => api<T>("DELETE", p);
 
-/** Server-Sent Events stream. EventSource cannot set headers, so the token goes in the query. */
-export function stream(path: string, handlers: Record<string, (data: unknown) => void>): () => void {
-  const token = tokenStore.get();
-  if (!token) return () => {};
-  const es = new EventSource(`${API_URL}${path}?access_token=${encodeURIComponent(token)}`);
-  for (const [type, fn] of Object.entries(handlers)) {
-    es.addEventListener(type, (e) => fn(JSON.parse((e as MessageEvent).data)));
-  }
-  return () => es.close();
+/**
+ * Server-Sent Events stream. EventSource cannot set headers, so the token goes in the query.
+ * The server ends the stream with `reauth` when the access token expires; the browser also gives up
+ * on a 401. Either way: renew the token and reconnect, so live orders keep coming all day.
+ * [onReconnect] runs after a reconnect so the page can fetch anything it missed meanwhile.
+ */
+const STREAM_RETRY_MS = 3_000;
+const STREAM_RETRY_MAX_MS = 60_000;
+
+export function stream(path: string, handlers: Record<string, (data: unknown) => void>, onReconnect?: () => void): () => void {
+  let es: EventSource | null = null;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let first = true;
+  let failures = 0; // in a row: the retry waits 3 s, 6 s, 12 s … up to a minute
+
+  const connect = () => {
+    if (stopped) return;
+    const token = tokenStore.get();
+    if (!token) return;
+    es = new EventSource(`${API_URL}${path}?access_token=${encodeURIComponent(token)}`);
+    es.addEventListener("open", () => { failures = 0; if (!first) onReconnect?.(); first = false; });
+    for (const [type, fn] of Object.entries(handlers)) {
+      es.addEventListener(type, (e) => {
+        try { fn(JSON.parse((e as MessageEvent).data)); } catch { /* one bad event must not stop the stream */ }
+      });
+    }
+    es.addEventListener("reauth", () => { void reconnect(0); });
+    es.onerror = () => { if (es?.readyState === EventSource.CLOSED) void reconnect(Math.min(STREAM_RETRY_MAX_MS, STREAM_RETRY_MS * 2 ** failures++)); };
+  };
+
+  const reconnect = async (delay: number) => {
+    es?.close();
+    es = null;
+    if (stopped) return;
+    await renewSession();
+    clearTimeout(timer);
+    timer = setTimeout(connect, delay);
+  };
+
+  connect();
+  return () => { stopped = true; clearTimeout(timer); es?.close(); };
 }
 
 export const auth = {
   send: (phone: string, role: Role) => post<{ sent: boolean; dev_code?: string }>("/v1/auth/otp/send", { phone, role }),
-  verify: (phone: string, role: Role, code: string) => post<{ token: string; user: User }>("/v1/auth/otp/verify", { phone, role, code }),
+  verify: (phone: string, role: Role, code: string) => post<{ token: string; refresh_token: string; user: User }>("/v1/auth/otp/verify", { phone, role, code }),
 };

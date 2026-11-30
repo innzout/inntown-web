@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { OrderDetail } from "@/components/OrderDetail";
-import { StatusTag, Tabs } from "@/components/ui";
+import { SkelRows, StatusTag, Tabs } from "@/components/ui";
 import { get, post, stream, type Order } from "@/lib/api";
 import { fmtDate, fmtTime, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -28,7 +28,7 @@ export default function OpsOrders() {
 
   useEffect(() => {
     const t = setTimeout(load, 200);
-    const close = stream("/v1/ops/stream", { "order.new": () => void load(), "order.updated": () => void load() });
+    const close = stream("/v1/ops/stream", { "order.new": () => void load(), "order.updated": () => void load() }, () => void load());
     return () => { clearTimeout(t); close(); };
   }, [load]);
 
@@ -71,7 +71,7 @@ export default function OpsOrders() {
           <table>
             <thead><tr><th>Order</th><th>Placed</th><th>Hotel</th><th>Customer</th><th>Partner</th><th>Status</th><th className="num">Total</th></tr></thead>
             <tbody>
-              {!rows ? <tr><td colSpan={7}><div className="empty">Loading…</div></td></tr> : rows.length ? rows.map((r) => (
+              {!rows ? <SkelRows cols={7} /> : rows.length ? rows.map((r) => (
                 <tr key={r.id} className="clk" tabIndex={0} onClick={() => openOrder(r.id)} onKeyDown={(e) => e.key === "Enter" && openOrder(r.id)}>
                   <td><b>#{r.no}</b>{r.wrong_otp >= 3 && <span className="tag t-bad" style={{ marginLeft: 6 }}>Held</span>}</td>
                   <td className="sm">{fmtDate(r.placed_at)}, {fmtTime(r.placed_at)}</td>

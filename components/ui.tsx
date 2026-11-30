@@ -1,17 +1,91 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, useState } from "react";
+import { useEffect, useId, useRef, type ReactNode, useState } from "react";
 import { StarIcon } from "./Icon";
 import type { FoodType, PayMethod } from "@/lib/api";
 
 /** App icon from inntown-mobile/design/logos: map pin with a doorway and turmeric step. */
-export function Logo({ size = 30, pin = "#FBF7EF", door = "#1D6B45" }: { size?: number; pin?: string; door?: string }) {
+/** Brand colours of the approved logo (Logo Preview v2, inntown-mobile/design/logos/inntown-mark-v3.svg). */
+const BRAND = { green: "#1F6B47", deep: "#103F27", road: "#2A8559", yellow: "#F2B01E" };
+
+/**
+ * The InnTown mark: pin with the ring road, shop, home and the yellow rider. Same geometry as the apps
+ * (inntown-mobile/tools/render_brand.mjs). [height] is the pin's height; it is 0.65× as wide.
+ */
+export function Logo({ height = 40 }: { height?: number }) {
+  const grad = `pin${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const badge = { r: 52, fill: "#fff", stroke: BRAND.green, strokeWidth: 9 };
   return (
-    <svg width={size} height={size * 1.16} viewBox="0 0 48 56" aria-hidden="true">
-      <path d="M24 2C13 2 5 10 5 20c0 13 19 34 19 34s19-21 19-34C43 10 35 2 24 2z" fill={pin} />
-      <path d="M17 33V21a7 7 0 0 1 14 0v12z" fill={door} />
-      <rect x="13" y="34" width="22" height="3.2" rx="1.6" fill="#F2B21B" />
+    <svg width={(height * 614) / 950} height={height} viewBox="205 30 614 950" aria-hidden="true">
+      <defs>
+        <linearGradient id={grad} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={BRAND.green} />
+          <stop offset="1" stopColor={BRAND.deep} />
+        </linearGradient>
+      </defs>
+      <path d="M512 960 L767 488.4 A290 290 0 1 0 257 488.4 Z" fill={`url(#${grad})`} stroke={`url(#${grad})`} strokeWidth="14" strokeLinejoin="round" />
+      <circle cx="512" cy="350" r="228" fill="#fff" />
+      <circle cx="512" cy="350" r="150" fill="none" stroke={BRAND.road} strokeWidth="58" />
+      <circle cx="512" cy="350" r="150" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeDasharray="22 20" opacity=".9" />
+      <g transform="translate(437 479.9)">
+        <circle r="42" fill={BRAND.yellow} stroke="#fff" strokeWidth="10" />
+        <circle r="12" fill="#fff" />
+      </g>
+      <g transform="translate(437 220.1)">
+        <circle {...badge} />
+        <path d="M-27 -10 L-22 -27 H22 L27 -10 Z" fill={BRAND.yellow} />
+        <rect x="-23" y="-8" width="46" height="31" rx="3" fill={BRAND.green} />
+        <rect x="-9" y="5" width="18" height="18" rx="2" fill="#fff" />
+      </g>
+      <g transform="translate(662 350)">
+        <circle {...badge} />
+        <path d="M0 -29 L30 -3 H21 V24 H-21 V-3 H-30 Z" fill={BRAND.green} stroke={BRAND.green} strokeWidth="4" strokeLinejoin="round" />
+        <rect x="-8" y="6" width="16" height="18" rx="2" fill="#fff" />
+      </g>
     </svg>
+  );
+}
+
+/** A grey block that pulses while data loads; shape it like what is coming. */
+export function Skel({ w = "100%", h = 14, r = 8 }: { w?: number | string; h?: number; r?: number }) {
+  return <span className="skel" style={{ width: w, height: h, borderRadius: r }} aria-hidden="true" />;
+}
+
+/** Table rows of skeleton cells, for a table's body while its rows load. */
+export function SkelRows({ cols, rows = 5 }: { cols: number; rows?: number }) {
+  return (
+    <>
+      {Array.from({ length: rows }, (_, i) => (
+        <tr key={i} aria-hidden="true">
+          {Array.from({ length: cols }, (_, j) => (
+            <td key={j}><Skel w={j === 0 ? "70%" : "50%"} /></td>
+          ))}
+        </tr>
+      ))}
+    </>
+  );
+}
+
+/** A page's stat tiles and a content card, for dashboards while their numbers load. */
+export function SkelPage({ stats = 4 }: { stats?: number }) {
+  return (
+    <div role="status" aria-label="Loading">
+      <div className="stats">
+        {Array.from({ length: stats }, (_, i) => (
+          <div className="card" key={i}><Skel w="45%" h={26} /><div style={{ height: 8 }} /><Skel w="70%" h={12} /></div>
+        ))}
+      </div>
+      <div className="card"><Skel w="35%" h={18} /><div style={{ height: 14 }} /><Skel h={120} r={12} /></div>
+    </div>
+  );
+}
+
+/** INN TOWN in Poppins Bold: INN green (cream on dark grounds), TOWN yellow. */
+export function Wordmark({ size = 22, onDark = false }: { size?: number; onDark?: boolean }) {
+  return (
+    <span className={`wm ${onDark ? "dark" : ""}`} style={{ fontSize: size }} aria-label="InnTown">
+      INN<span>TOWN</span>
+    </span>
   );
 }
 

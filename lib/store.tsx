@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, get, post, setUnauthorizedHandler, stream, tokenStore, type Hotel, type Notice, type Order, type User } from "./api";
+import { ApiError, endSession, get, post, setUnauthorizedHandler, stream, tokenStore, type Hotel, type Notice, type Order, type User } from "./api";
 
 const ACTIVE = new Set(["placed", "preparing", "ready", "picked"]);
 const SOUND_KEY = "inntown.sound";
@@ -22,7 +22,7 @@ export interface Ctx {
   sound: boolean;
   setSound: (on: boolean) => void;
   now: number;
-  signIn: (token: string, user: User) => Promise<void>;
+  signIn: (token: string, refresh: string, user: User) => Promise<void>;
   signOut: () => void;
   toast: (msg: string) => void;
   beep: () => void;
@@ -132,7 +132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [loadNotices]);
 
   const signOut = useCallback(() => {
-    tokenStore.set(null);
+    void endSession(); // also ends it on the server; a no-op when it already ended there
     setUser(null);
     setHotel(null);
     setOrders([]);
@@ -140,8 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUnread(0);
   }, []);
 
-  const signIn = useCallback(async (token: string, u: User) => {
-    tokenStore.set(token);
+  const signIn = useCallback(async (token: string, refresh: string, u: User) => {
+    tokenStore.setSession(token, refresh);
     await loadSession(u);
   }, [loadSession]);
 
@@ -160,6 +160,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Live orders for hotel owners: initial load, SSE stream, and a slow poll as a safety net.
   useEffect(() => {
     if (user?.role !== "hotel" || !hotel) return;
+    // Orders and the hotel's own status (open, location check, a partner nearby): the banners must
+    // change when a partner comes online or Ops approves the pin, without a page reload.
+    const sync = () => {
+      void reloadOrders();
+      get<Hotel>("/v1/hotel/me").then(setHotel, () => { /* the next poll tries again */ });
+    };
     void reloadOrders();
     const close = stream("/v1/hotel/stream", {
       "order.new": (d) => {
@@ -178,9 +184,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNotices((l) => [d as Notice, ...l].slice(0, 30));
         setUnread((n) => n + 1);
       },
-    });
-    const poll = setInterval(reloadOrders, 20_000);
-    return () => { close(); clearInterval(poll); };
+    // After a reconnect (token renewed, network back) fetch what was missed while the stream was down.
+    }, () => { sync(); void loadNotices(); });
+    const poll = setInterval(sync, 20_000);
+    // Back to the tab (or the laptop wakes): catch up at once instead of waiting for the next poll.
+    const onVisible = () => { if (document.visibilityState === "visible") sync(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { close(); clearInterval(poll); document.removeEventListener("visibilitychange", onVisible); };
   }, [user, hotel?.id, reloadOrders, upsertOrder, beep, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clock for timers, plus a repeat ring while an order waits.

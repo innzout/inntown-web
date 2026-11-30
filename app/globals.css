@@ -73,7 +73,9 @@ p { margin: 6px 0 16px; }
 .side { background: var(--side); color: #fff; padding: 18px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; z-index: 40; }
 .side nav { display: flex; flex-direction: column; gap: 4px; }
 .side .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
-.side .logo b { font-family: var(--font-display); font-size: 22px; } .side .logo b span { color: var(--turmeric); }
+/* INN TOWN wordmark (approved logo): Poppins Bold, wide tracking, INN green (cream on dark), TOWN yellow. */
+.wm { font-family: var(--f-brand), var(--font-display); font-weight: 700; letter-spacing: 0.06em; line-height: 1; white-space: nowrap; color: #1F6B47; }
+.wm.dark { color: #FBF6EA; } .wm span { color: #F2B01E; }
 .nv { display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, 0.9); padding: 0 12px; min-height: 46px; border-radius: 12px; font-weight: 600; }
 .nv:hover { background: rgba(255, 255, 255, 0.1); }
 .nv.on { background: #fff; color: #1d6b45; }
@@ -105,6 +107,7 @@ textarea.fld { padding: 10px 12px; min-height: 80px; resize: vertical; }
 .fld:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px color-mix(in srgb, var(--leaf) 20%, transparent); }
 .fld[readonly] { background: var(--surface-sunken); }
 .fl { display: block; font-size: 13px; font-weight: 600; margin: 0 0 5px; }
+.ro { min-height: 24px; font-size: 15px; overflow-wrap: anywhere; } /* read-only value (Settings before "Edit details") */
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface-raised); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .chip.on { background: var(--leaf); border-color: var(--leaf); color: var(--on-leaf); }
 .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -120,6 +123,17 @@ textarea.fld { padding: 10px 12px; min-height: 80px; resize: vertical; }
 .tabs button { border: 0; background: transparent; padding: 0 16px; min-height: 38px; border-radius: 10px; font-weight: 700; font-size: 14px; white-space: nowrap; }
 .tabs button.on { background: var(--surface-raised); color: var(--leaf); }
 .empty { text-align: center; padding: 30px 16px; color: var(--ink-muted); font-size: 14px; }
+/* Map (Google): rounded like a card; below the header and pop-ups. */
+.mapbox { width: 100%; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; position: relative; z-index: 0; background: var(--surface-sunken); }
+.mapbox-off { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px; text-align: center; }
+/* Skeletons: content-shaped placeholders while data loads (they pulse; still when less motion is asked). */
+.skel { display: block; background: var(--surface-sunken); border-radius: 8px; animation: skel 1.2s ease-in-out infinite; }
+@keyframes skel { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+/* Instant tap feedback: anything pressable dips the moment it is pressed, before any answer comes back. */
+.btn, .ib, .nv, .sw, .cats .c, .ni { transition: transform 0.08s ease, filter 0.12s ease, background-color 0.15s ease; }
+.btn:active:not([disabled]), .ib:active, .nv:active, .sw:active, .cats .c:active, .ni:active { transform: scale(0.97); filter: brightness(0.94); }
+button, a { -webkit-tap-highlight-color: transparent; }
 .demo { border: 1.5px dashed var(--line-strong); background: var(--surface-sunken); border-radius: 12px; padding: 8px 12px; font-size: 12.5px; color: var(--ink-muted); }
 .err { color: var(--danger); font-size: 13px; margin-top: 6px; }
 
@@ -194,6 +208,12 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--surface); }
 .faq p { margin: 0 0 14px; color: var(--ink-muted); }
 .hours { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hours input { width: 120px; }
+.hours { flex-wrap: wrap; row-gap: 6px; }
+/* Grid and flex children may shrink below their content: wide content (the dish table, the category
+   strip, the hours rows) then scrolls inside its card instead of widening the whole page on phones. */
+.menu-lay > *, .grid2 > *, .grid3 > *, .stats > *, .kan > *, .top .grow { min-width: 0; }
+.top .grow .xs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cats .c { gap: 8px; }
 
 @media (max-width: 1180px) { .kan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats { grid-template-columns: repeat(2, 1fr); } .grid3 { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
@@ -207,4 +227,15 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--surface); }
   .cats { display: flex; overflow: auto; gap: 6px; } .cats .c { width: auto; white-space: nowrap; flex: none; }
 }
 @media (max-width: 620px) { .kan { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; } .stat .v { font-size: 23px; } .ph h1 { font-size: 24px; } .hide-s { display: none; } }
+/* Phones: the sign-in form comes right under a short brand header instead of below a full-screen panel. */
+@media (max-width: 620px) {
+  .login { min-height: auto; } .login .l { padding: 20px 24px; gap: 10px; } .login .l .col { display: none; }
+  .login .l h1 { font-size: 26px !important; } .login .r { padding: 20px 16px 32px; }
+}
+/* Small phones: compact two-up stats (no icon) so the live orders stay near the top, and the hotel name
+   and status get their own line under the header buttons instead of being cut to "Sri…". */
+@media (max-width: 420px) {
+  .stats { gap: 8px; } .stat .ic { display: none; } .stat .v { font-size: 20px; }
+  .top { flex-wrap: wrap; row-gap: 6px; } .top .grow { order: 9; flex-basis: 100%; }
+}
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

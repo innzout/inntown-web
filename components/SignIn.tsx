@@ -5,7 +5,7 @@ import { ApiError, auth, type Role } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { check, LIMITS, onlyDigits } from "@/lib/validate";
 import { Icon } from "./Icon";
-import { Logo, OtpInput } from "./ui";
+import { Logo, OtpInput, Wordmark } from "./ui";
 
 /** Phone + 6-digit code sign-in for hotel owners and ops staff. */
 export function SignIn({ role, title, points, onDone }: { role: Role; title: string; points: string[]; onDone: () => void }) {
@@ -40,7 +40,7 @@ export function SignIn({ role, title, points, onDone }: { role: Role; title: str
     setErr("");
     try {
       const r = await auth.verify(phone, role, c);
-      await signIn(r.token, r.user);
+      await signIn(r.token, r.refresh_token, r.user);
       onDone();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Could not sign in.");
@@ -53,8 +53,8 @@ export function SignIn({ role, title, points, onDone }: { role: Role; title: str
     <div className="login">
       <div className="l">
         <div className="row" style={{ gap: 12 }}>
-          <Logo size={46} />
-          <span className="bh" style={{ fontSize: 36 }}>Inn<span style={{ color: "var(--turmeric)" }}>Town</span></span>
+          <Logo height={64} />
+          <Wordmark size={32} onDark />
         </div>
         <h1 style={{ fontSize: 38, maxWidth: 460 }}>{title}</h1>
         <div className="col" style={{ gap: 12, marginTop: 8 }}>

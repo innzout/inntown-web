@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Stat, Tabs } from "@/components/ui";
+import { SkelPage, Stat, Tabs } from "@/components/ui";
 import { get, type Earnings } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -27,7 +27,7 @@ export default function EarningsPage() {
   return (
     <>
       <div className="ph">
-        <div><h1>Earnings</h1><div className="muted sm">Your sales, InnTown's commission on the food, and what is paid to you.</div></div>
+        <div><h1>Earnings</h1><div className="muted sm">Your sales, InnTown&apos;s commission on the food, and what is paid to you.</div></div>
         <Tabs<Range> value={range} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setRange} />
       </div>
 
@@ -36,7 +36,7 @@ export default function EarningsPage() {
         <span>{e?.terms.free_now && e.terms.free_until ? <><b>No commission until {fmtDate(e.terms.free_until)}.</b> </> : <><b>{e?.terms.percent ?? "–"}% commission on food only.</b> </>}Nothing on packaging; the delivery fee goes fully to the partner.</span>
       </div>
 
-      {!e ? <div className="empty">Loading…</div> : (
+      {!e ? <SkelPage /> : (
         <>
           <div className="stats">
             <Stat label="Your sales" value={inr(e.total)} icon={<Icon name="wallet" />} />

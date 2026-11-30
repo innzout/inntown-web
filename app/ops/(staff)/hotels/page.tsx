@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Switch, Tabs } from "@/components/ui";
+import { Modal, SkelRows, Switch, Tabs } from "@/components/ui";
 import { get, post } from "@/lib/api";
-import { fmtDate, inr } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { useApp } from "@/lib/store";
 
 interface Row {
@@ -41,7 +41,7 @@ export default function OpsHotels() {
           <table>
             <thead><tr><th>Hotel</th><th>Phone</th><th>FSSAI</th><th>Commission</th><th className="num">Orders 30d</th><th className="num">Commission 30d</th><th>Featured</th><th>Status</th><th /></tr></thead>
             <tbody>
-              {!rows ? <tr><td colSpan={8}><div className="empty">Loading…</div></td></tr> : rows.length ? rows.map((h) => (
+              {!rows ? <SkelRows cols={8} /> : rows.length ? rows.map((h) => (
                 <tr key={h.id}>
                   <td><b style={{ fontWeight: 600 }}>{h.name}</b><div className="xs muted">{h.area} · {h.is_open ? "open now" : "closed"} · ★ {h.rating || "–"}</div></td>
                   <td className="sm">{h.phone}<div className="xs muted">owner {h.owner_phone}</div></td>

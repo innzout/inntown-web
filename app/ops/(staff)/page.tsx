@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Stat } from "@/components/ui";
+import { SkelPage, Stat } from "@/components/ui";
 import { get, stream } from "@/lib/api";
 import { fmtTime, inr } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -38,12 +38,12 @@ export default function OpsOverview() {
     return () => { clearInterval(t); close(); };
   }, [load, beep]);
 
-  if (!o) return <div className="empty">Loading…</div>;
+  if (!o) return <SkelPage />;
   const gate = Math.round(o.no_help_rate * 100);
   return (
     <>
       <div className="ph">
-        <div><h1>Overview</h1><div className="muted sm">Thuraiyur today. Updates live.</div></div>
+        <div><h1>Overview</h1><div className="muted sm">Every town, today. Updates live.</div></div>
         <Link className="btn o" href="/ops/orders">Open live orders</Link>
       </div>
 
