@@ -21,7 +21,8 @@ const ALERT_TEXT: Record<string, string> = {
 };
 
 export default function OpsOverview() {
-  const { run, beep } = useApp();
+  const { run, beep, can } = useApp();
+  const money = can("finance.view"); // order value and commission only for roles that may see money
   const [o, setO] = useState<Overview | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const load = useCallback(() => run(get<Overview>("/v1/ops/overview")).then((r) => r && setO(r)), [run]);
@@ -44,7 +45,7 @@ export default function OpsOverview() {
     <>
       <div className="ph">
         <div><h1>Overview</h1><div className="muted sm">Every town, today. Updates live.</div></div>
-        <Link className="btn o" href="/ops/orders">Open live orders</Link>
+        {can("orders.view") && <Link className="btn o" href="/admin/orders">Open live orders</Link>}
       </div>
 
       {(o.unassigned > 0 || o.held > 0 || o.hotels_pending > 0 || o.partners_pending > 0) && (
@@ -63,14 +64,14 @@ export default function OpsOverview() {
         <Stat label="Orders today" value={o.orders_today} icon={<Icon name="orders" />} />
         <Stat label="Delivered today" value={o.delivered_today} icon={<Icon name="check" />} />
         <Stat label="Live now" value={o.live_orders} icon={<Icon name="bell" />} />
-        <Stat label="Order value today" value={inr(o.gmv_today)} icon={<Icon name="wallet" />} />
+        {money && <Stat label="Order value today" value={inr(o.gmv_today)} icon={<Icon name="wallet" />} />}
         <Stat label="Delivered with no ops help" value={o.delivered_today ? `${gate}%` : "–"} icon={<Icon name="star" />} />
         <Stat label="Average delivery (7 days)" value={o.avg_delivery_min ? `${Math.round(o.avg_delivery_min)} min` : "–"} icon={<Icon name="clock" />} />
         <Stat label="Hotels open / active" value={`${o.hotels_open_now} / ${o.hotels_active}`} icon={<Icon name="menu" />} />
         <Stat label="Partners online / active" value={`${o.partners_online} / ${o.partners_active}`} icon={<Icon name="bike" />} />
         <Stat label="Customers" value={o.customers} icon={<Icon name="user" />} />
-        <Stat label="Commission today" value={inr(o.commission_today)} icon={<Icon name="card" />} />
-        <Stat label="Commission this month" value={inr(o.commission_month)} icon={<Icon name="card" />} />
+        {money && <Stat label="Commission today" value={inr(o.commission_today)} icon={<Icon name="card" />} />}
+        {money && <Stat label="Commission this month" value={inr(o.commission_month)} icon={<Icon name="card" />} />}
       </div>
 
       <div className="card">

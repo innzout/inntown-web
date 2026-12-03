@@ -12,7 +12,7 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   useEffect(() => {
     if (!ready) return;
-    if (!user || user.role !== "hotel") router.replace(user?.role === "ops" ? "/ops" : "/login");
+    if (!user || user.role !== "hotel") router.replace(user?.role === "ops" ? "/admin" : "/login");
     else if (!hotel) router.replace("/register");
   }, [ready, user, hotel, router]);
   if (!ready || !user || user.role !== "hotel" || !hotel) return <div style={{ padding: 24 }}><SkelPage /></div>;

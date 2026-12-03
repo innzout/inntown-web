@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, endSession, get, post, setUnauthorizedHandler, stream, tokenStore, type Hotel, type Notice, type Order, type User } from "./api";
+import { ApiError, endSession, get, post, setUnauthorizedHandler, staffApi, stream, tokenStore, type Hotel, type Notice, type Order, type StaffMe, type User } from "./api";
 
 const ACTIVE = new Set(["placed", "preparing", "ready", "picked"]);
 const SOUND_KEY = "inntown.sound";
@@ -12,6 +12,11 @@ export interface Ctx {
   user: User | null;
   /** hotel owners only; null means "signed in but hotel not registered yet" */
   hotel: Hotel | null;
+  /** InnZout staff only: their role and permissions (the admin panel shows only what these allow) */
+  staff: StaffMe | null;
+  setStaff: (s: StaffMe | null) => void;
+  /** whether the signed-in staff member's role has this permission */
+  can: (perm: string) => boolean;
   setHotel: (h: Hotel | null) => void;
   orders: Order[];
   upsertOrder: (o: Order) => void;
@@ -22,7 +27,7 @@ export interface Ctx {
   sound: boolean;
   setSound: (on: boolean) => void;
   now: number;
-  signIn: (token: string, refresh: string, user: User) => Promise<void>;
+  signIn: (token: string, refresh: string, user: User, staff?: StaffMe) => Promise<void>;
   signOut: () => void;
   toast: (msg: string) => void;
   beep: () => void;
@@ -44,6 +49,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [hotel, setHotel] = useState<Hotel | null>(null);
+  const [staff, setStaff] = useState<StaffMe | null>(null);
+  const can = useCallback((perm: string) => !!staff?.permissions.includes(perm), [staff]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [unread, setUnread] = useState(0);
@@ -118,7 +125,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch { /* ignore */ }
   }, []);
 
-  const loadSession = useCallback(async (u: User) => {
+  const loadSession = useCallback(async (u: User, me?: StaffMe) => {
+    if (u.role === "ops") setStaff(me ?? (await staffApi.me()));
     setUser(u);
     if (u.role === "hotel") {
       try {
@@ -135,14 +143,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void endSession(); // also ends it on the server; a no-op when it already ended there
     setUser(null);
     setHotel(null);
+    setStaff(null);
     setOrders([]);
     setNotices([]);
     setUnread(0);
   }, []);
 
-  const signIn = useCallback(async (token: string, refresh: string, u: User) => {
+  const signIn = useCallback(async (token: string, refresh: string, u: User, me?: StaffMe) => {
     tokenStore.setSession(token, refresh);
-    await loadSession(u);
+    await loadSession(u, me);
   }, [loadSession]);
 
   // Restore the saved session once.
@@ -216,7 +225,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AppCtx.Provider value={{ ready, user, hotel, setHotel, orders, upsertOrder, reloadOrders, notices, unread, markRead, sound, setSound, now, signIn, signOut, toast, beep, run }}>
+    <AppCtx.Provider value={{ ready, user, hotel, staff, setStaff, can, setHotel, orders, upsertOrder, reloadOrders, notices, unread, markRead, sound, setSound, now, signIn, signOut, toast, beep, run }}>
       {children}
       <div className={`toast ${msg.on ? "on" : ""}`} role="status" aria-live="polite">{msg.text}</div>
     </AppCtx.Provider>

@@ -188,3 +188,33 @@ export const auth = {
   send: (phone: string, role: Role) => post<{ sent: boolean; dev_code?: string }>("/v1/auth/otp/send", { phone, role }),
   verify: (phone: string, role: Role, code: string) => post<{ token: string; refresh_token: string; user: User }>("/v1/auth/otp/verify", { phone, role, code }),
 };
+
+// ---------------- InnZout staff (admin panel) ----------------
+
+export type StaffRole = "super_admin" | "ops_manager" | "field_exec" | "support" | "finance";
+export interface StaffZone { lat: number; lng: number; km: number; name: string }
+export interface StaffMember {
+  id: string; name: string; username: string; phone: string; role: StaffRole; role_label: string;
+  zone?: StaffZone; active: boolean; must_change_password: boolean; last_login_at: string | null; created_at: string;
+}
+/** The signed-in staff member and what their role allows (the panel shows only that). */
+export interface StaffMe extends StaffMember { permissions: string[] }
+export interface StaffRoleInfo { role: StaffRole; label: string; permissions: string[] }
+interface StaffSession { token: string; refresh_token: string; user: User; staff: StaffMe }
+
+export const staffApi = {
+  login: (username: string, password: string) => post<StaffSession>("/v1/auth/staff/login", { username, password }),
+  me: () => get<StaffMe>("/v1/staff/me"),
+  changePassword: (current: string, next: string) => post<StaffSession>("/v1/staff/password", { current, new: next }),
+  list: () => get<{ items: StaffMember[]; roles: StaffRoleInfo[] }>("/v1/ops/staff"),
+  create: (b: { name: string; username: string; phone: string; role: StaffRole; zone?: StaffZone }) =>
+    post<{ member: StaffMember; temp_password: string }>("/v1/ops/staff", b),
+  update: (id: string, b: { name?: string; role?: StaffRole; zone?: StaffZone }) => patch<StaffMember>(`/v1/ops/staff/${id}`, b),
+  resetPassword: (id: string) => post<{ member: StaffMember; temp_password: string }>(`/v1/ops/staff/${id}/reset-password`),
+  setActive: (id: string, active: boolean) => post<StaffMember>(`/v1/ops/staff/${id}/active`, { active }),
+};
+
+/** One line of a hotel's, partner's or pin's check history. */
+export interface Visit { decision: "approved" | "rejected" | "note"; note: string; by: string; by_role: string; at: string }
+export const visits = (entity: "hotel" | "partner" | "location", id: string) =>
+  get<{ items: Visit[] }>(`/v1/ops/visits?entity=${entity}&id=${encodeURIComponent(id)}`);

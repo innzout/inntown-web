@@ -78,7 +78,7 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
         <div className="logo"><Logo height={40} /><Wordmark size={20} onDark /></div>
         <nav aria-label="Main">
           {nav.map(([href, label, icon]) => {
-            const on = path === href || (href !== "/ops" && path.startsWith(href + "/"));
+            const on = path === href || (href !== "/admin" && path.startsWith(href + "/"));
             return (
               <Link key={href} href={href} className={`nv ${on ? "on" : ""}`} aria-current={on ? "page" : undefined}>
                 <Icon name={icon} size={21} />{label}
@@ -131,8 +131,9 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
             <button className="ib popbtn" onClick={() => setPop(pop === "acct" ? null : "acct")} aria-label="Account" aria-expanded={pop === "acct"}><Icon name="user" /></button>
             {pop === "acct" && (
               <div className="pop" style={{ width: 230 }}>
-                <div style={{ padding: 10 }}><b>{hotel?.name ?? user?.name ?? "InnTown Ops"}</b><div className="xs muted">+91 {user?.phone}</div></div>
+                <div style={{ padding: 10 }}><b>{hotel?.name ?? user?.name ?? "InnZout admin"}</b><div className="xs muted">+91 {user?.phone}</div></div>
                 {isHotel && <Link className="btn g full" href="/settings" style={{ justifyContent: "flex-start" }} onClick={() => setPop(null)}><Icon name="gear" /> Store settings</Link>}
+                {user?.role === "ops" && <Link className="btn g full" href="/admin/password" style={{ justifyContent: "flex-start" }} onClick={() => setPop(null)}><Icon name="gear" /> Change password</Link>}
                 <button className="btn g full" style={{ justifyContent: "flex-start", color: "var(--danger)" }} onClick={() => setConfirm("logout")}><Icon name="logout" /> Log out</button>
               </div>
             )}
@@ -176,7 +177,7 @@ export function Shell({ children, nav = HOTEL_NAV, title, subtitle, foot }: { ch
           <p className="muted">You will not hear new order alerts after logging out.</p>
           <div className="row">
             <button className="btn o grow" onClick={() => setConfirm(null)}>Stay</button>
-            <button className="btn red grow" onClick={() => { const ops = user?.role === "ops"; signOut(); router.replace(ops ? "/ops/login" : "/login"); toast("You have been logged out"); }}>Log out</button>
+            <button className="btn red grow" onClick={() => { const ops = user?.role === "ops"; signOut(); router.replace(ops ? "/admin/login" : "/login"); toast("You have been logged out"); }}>Log out</button>
           </div>
         </Modal>
       )}
